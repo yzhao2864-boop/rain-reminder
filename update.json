@@ -2,6 +2,18 @@
   "schema": 1,
   "releases": [
     {
+      "tag_name": "v0.9.40",
+      "body": "修复跨年无年份截止日期（如 12 月查看次年 1 月作业）被误判为已截止的问题，跨年截止日期显示完整年份；优化作业排序，未截止作业始终优先显示在已截止作业之前。\n支持从 0.9.39 直接应用内覆盖更新，保留本机数据。",
+      "assets": [
+        {
+          "name": "RainReminder-0.9.40-test.apk",
+          "browser_download_url": "https://github.com/yzhao2864-boop/rain-reminder/releases/download/v0.9.40/RainReminder-0.9.40-test.apk",
+          "size": 21503292,
+          "digest": "sha256:cd4c38ce2af204de8ea647acd4cff680630ff7d28b2e71a3d8212fdbdcc9eaf1"
+        }
+      ]
+    },
+    {
       "tag_name": "v0.9.39",
       "body": "支持单门异常课程自动跳过（如老师开错课找不到未完成入口时不再中断其余课程检查）；首页新增异常课程提示卡支持一键忽略，设置页新增「管理检查课程」可随时勾选或恢复忽略课程。\n注意：因旧版发布签名密钥遗失，本次 v0.9.39 起更换了新的固定签名密钥。已安装旧版请先在「我的 → 导出作业与课表」备份数据，卸载旧版后从 GitHub Releases 下载安装 v0.9.39；此后版本可恢复应用内直接覆盖更新。",
       "assets": [
