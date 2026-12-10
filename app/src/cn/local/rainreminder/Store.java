@@ -30,8 +30,12 @@ final class Store {
  }
  static JSONArray tasks(Context c){try{return new JSONArray(prefs(c).getString("tasks","[]"));}catch(Exception e){return new JSONArray();}}
  static void save(Context c,JSONArray tasks,boolean background){
+  save(c,tasks,background,null);
+ }
+ static void save(Context c,JSONArray tasks,boolean background,String status){
   tasks=Deadlines.sorted(tasks);
-  prefs(c).edit().putString("tasks",tasks.toString()).putLong("last",System.currentTimeMillis()).putString("status","检查成功 · "+tasks.length()+" 项待核对作业/考试").commit();
+  String message=(status==null||status.isEmpty())?("检查成功 · "+tasks.length()+" 项待核对作业/考试"):status;
+  prefs(c).edit().putString("tasks",tasks.toString()).putLong("last",System.currentTimeMillis()).putString("status",message).commit();
   ClassWatch.schedule(c);RainWidget.updateAll(c);
   if(background&&tasks.length()>0){
    StringBuilder b=new StringBuilder();

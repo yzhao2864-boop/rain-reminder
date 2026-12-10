@@ -18,7 +18,7 @@ import java.io.*;
 
 public class MainActivity extends Activity {
  final int green=Color.rgb(33,92,82),ink=Color.rgb(29,43,40),muted=Color.rgb(92,109,102);
- boolean examsTab;TextView examOverview,examInfo;LinearLayout examList;LinearLayout root,list,updateBox;TextView overview,status,loginTip,tasksHeading;Button checkButton;ProgressBar checkProgress;Scanner scanner;WebView login;boolean checking=false,loginOnly=false,confirmingLogin=false,loggingOut=false;final Runnable updateListener=()->renderUpdateBanner();final Runnable scanListener=()->{if(login==null&&status!=null&&!isDestroyed()){renderStatus();if(list!=null)renderTasks();}};String mobileScript;int loginGeneration=0;LinearLayout liveBox;boolean watching=false;final Handler watchHandler=new Handler(Looper.getMainLooper());final Runnable watchTick=new Runnable(){public void run(){refreshOpenClasses();watchHandler.postDelayed(this,60000);}};
+ boolean examsTab;TextView examOverview,examInfo;LinearLayout examList;LinearLayout root,list,updateBox;TextView overview,status,loginTip,tasksHeading;Button checkButton;ProgressBar checkProgress;Scanner scanner;WebView login;boolean checking=false,loginOnly=false,confirmingLogin=false,loggingOut=false;final Runnable updateListener=()->renderUpdateBanner();final Runnable scanListener=()->{if(login==null&&status!=null&&!isDestroyed()){renderStatus();renderSkippedCourses();if(list!=null)renderTasks();}};String mobileScript;int loginGeneration=0;LinearLayout liveBox,skippedBox;boolean watching=false;final Handler watchHandler=new Handler(Looper.getMainLooper());final Runnable watchTick=new Runnable(){public void run(){refreshOpenClasses();watchHandler.postDelayed(this,60000);}};
  final Map<TextView,JSONObject> deadlineLabels=new HashMap<>();AlertDialog taskDialog;JSONObject dialogTask;
  final Runnable deadlineTick=new Runnable(){public void run(){refreshDeadlines();watchHandler.postDelayed(this,1000);}};
  void refreshDeadlines(){if(login!=null||examsTab)return;for(Map.Entry<TextView,JSONObject> entry:deadlineLabels.entrySet()){String value=Deadlines.label(entry.getValue());if(!value.contentEquals(entry.getKey().getText()))entry.getKey().setText(value);}if(taskDialog!=null&&taskDialog.isShowing()&&dialogTask!=null){TextView message=taskDialog.findViewById(android.R.id.message);String value=Deadlines.label(dialogTask)+"\n\n"+dialogTask.optString("detail");if(message!=null&&!value.contentEquals(message.getText()))message.setText(value);}}
@@ -31,11 +31,12 @@ public class MainActivity extends Activity {
  LinearLayout panel(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(18),dp(16),dp(18),dp(16));l.setBackground(background(Color.WHITE));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(14),0,0);l.setLayoutParams(p);return l;}
  void button(LinearLayout box,String name,Runnable fn){Ui.button(this,box,name,fn);}
  void home(){
-  login=null;list=null;liveBox=null;overview=null;status=null;checkButton=null;checkProgress=null;examList=null;root=Ui.screen(this,"作业与考试",false);Ui.tabs(this,root,false);Ui.segments(this,root,new String[]{"作业","考试"},examsTab?1:0,index->{examsTab=index==1;home();});
+  login=null;list=null;liveBox=null;skippedBox=null;overview=null;status=null;checkButton=null;checkProgress=null;examList=null;root=Ui.screen(this,"作业与考试",false);Ui.tabs(this,root,false);Ui.segments(this,root,new String[]{"作业","考试"},examsTab?1:0,index->{examsTab=index==1;home();});
   updateBox=Ui.column(this);root.addView(updateBox);renderUpdateBanner();if(examsTab){examHome();return;}
   LinearLayout summary=Ui.card(this,root);summary.setPadding(dp(18),dp(16),dp(18),dp(16));summary.addView(text("雨课堂 · 作业助手",12,green));overview=text("",27,ink);overview.setTypeface(Ui.strong(this));summary.addView(overview);status=text("",12,muted);status.setMaxLines(4);summary.addView(status);
   checkProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);checkProgress.setIndeterminate(true);summary.addView(checkProgress,new LinearLayout.LayoutParams(-1,dp(3)));checkButton=Ui.primary(this,summary,"检查最新作业",()->{if(Store.prefs(this).getLong("last",0)==0)openLogin(Scanner.HOME);else scan();});checkButton.setTextSize(15);checkButton.setMinHeight(dp(48));renderStatus();
   liveBox=Ui.column(this);root.addView(liveBox);renderOpenClasses();
+  skippedBox=Ui.column(this);root.addView(skippedBox);renderSkippedCourses();
   LinearLayout tasksBar=new LinearLayout(this);tasksBar.setGravity(Gravity.CENTER_VERTICAL);tasksBar.setPadding(0,dp(18),0,dp(4));root.addView(tasksBar);tasksHeading=text("待交作业",17,ink);tasksHeading.setTypeface(Ui.strong(this));tasksBar.addView(tasksHeading,new LinearLayout.LayoutParams(0,-2,1));TextView order=Ui.hint(this,"截止时间排序");order.setTextSize(11);tasksBar.addView(order);list=Ui.column(this);root.addView(list);renderTasks();
 
  }
@@ -52,6 +53,32 @@ public class MainActivity extends Activity {
  void accountAction(Intent i){if(i!=null&&(i.hasExtra("accountAction")||i.hasExtra("widgetCheckHomework")||i.hasExtra("widgetShowError"))&&examsTab){examsTab=false;home();}if(i!=null&&i.getBooleanExtra("widgetShowError",false)){i.removeExtra("widgetShowError");new AlertDialog.Builder(this).setTitle("作业检查需要处理").setMessage(Store.prefs(this).getString("status","请重新检查作业")).setPositiveButton("重新登录",(d,n)->openLogin(Scanner.HOME)).setNeutralButton("重试检查",(d,n)->{if(Store.prefs(this).getLong("last",0)>0)scan();else openLogin(Scanner.HOME);}).setNegativeButton("关闭",null).show();}String action=i==null?null:i.getStringExtra("accountAction");if(i!=null)i.removeExtra("accountAction");if("login".equals(action))openLogin(Scanner.HOME);else if("logout".equals(action))performLogout();if(i!=null&&i.getBooleanExtra("widgetCheckHomework",false)){i.removeExtra("widgetCheckHomework");if(Scanner.running()){renderStatus();Toast.makeText(this,"作业正在检查，请稍候",Toast.LENGTH_SHORT).show();}else if(Store.prefs(this).getLong("last",0)<=0)openLogin(Scanner.HOME);else if(login!=null)closeLogin(true);else scan();}}
  protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);accountAction(i);}
  void renderOpenClasses(){if(liveBox==null)return;liveBox.removeAllViews();if(!Store.prefs(this).getBoolean("watchOpenClass",true))return;try{JSONArray active=new JSONArray(Store.prefs(this).getString("openClasses","[]"));long last=Store.prefs(this).getLong("classWatchLast",0);if(active.length()>0){LinearLayout box=Ui.card(this,liveBox);box.addView(Ui.text(this,"正在开课 · 请核对扫码",18));box.addView(Ui.hint(this,"检测于 "+format(last)));for(int n=0;n<active.length();n++)box.addView(Ui.text(this,active.getJSONObject(n).optString("courseName"),16));}String error=Store.prefs(this).getString("classWatchError","");if(!error.isEmpty())liveBox.addView(Ui.hint(this,error));}catch(Exception ignored){}}
+ void renderSkippedCourses(){
+  if(skippedBox==null)return;skippedBox.removeAllViews();
+  JSONArray skipped=CourseFilter.skipped(this);
+  if(skipped.length()==0)return;
+  LinearLayout box=Ui.card(this,skippedBox);box.setBackground(Ui.bg(this,0xFFFFF6EB));
+  box.addView(text("已跳过 "+skipped.length()+" 门异常课程",17,ink));
+  box.addView(Ui.hint(this,"不影响其他课程作业显示；若是老师开错的课，点课程可设为以后忽略。"));
+  for(int n=0;n<skipped.length();n++){
+   final JSONObject item=skipped.optJSONObject(n);
+   if(item==null)continue;
+   LinearLayout row=Ui.column(this);row.setPadding(0,dp(8),0,dp(6));row.setFocusable(true);row.setClickable(true);
+   TextView name=text(CourseFilter.label(item,false),15,ink);name.setTypeface(Ui.strong(this));row.addView(name);
+   row.addView(Ui.hint(this,item.optString("reason","页面异常")));
+   row.setOnClickListener(v->skippedCourseMenu(item));
+   box.addView(row);
+  }
+  LinearLayout actions=Ui.pair(this,box);
+  Ui.button(this,Ui.half(this,actions,false),"全部忽略",()->{CourseFilter.ignoreAllSkipped(this);renderSkippedCourses();Toast.makeText(this,"已忽略以上异常课程，下次检查自动跳过",Toast.LENGTH_SHORT).show();});
+  Ui.link(this,Ui.half(this,actions,true),"管理忽略课程",()->CourseFilter.showManager(this,this::renderSkippedCourses));
+ }
+ void skippedCourseMenu(final JSONObject item){
+  String label=CourseFilter.label(item,false);
+  new AlertDialog.Builder(this).setTitle(label).setMessage(item.optString("reason","课程页面异常")).setPositiveButton("忽略此课程（以后跳过）",(d,n)->{
+   CourseFilter.setIgnored(this,item,true);renderSkippedCourses();Toast.makeText(this,"已忽略「"+item.optString("title","该课程")+"」，可在设置中恢复",Toast.LENGTH_SHORT).show();
+  }).setNeutralButton("打开课程官网查看",(d,n)->openLogin(item.optString("url",Scanner.HOME))).setNegativeButton("关闭",null).show();
+ }
  void refreshOpenClasses(){ClassWatch.schedule(this);if(watching||!ClassWatch.enabled(this)||loggingOut)return;watching=true;new Thread(()->{try{ClassWatch.check(this);}catch(Exception error){Store.prefs(this).edit().putString("classWatchError","开课检查失败，请检查登录和网络").apply();}runOnUiThread(()->{watching=false;if(!isDestroyed()&&login==null)renderOpenClasses();});},"foreground-class-watch").start();}
  void renderStatus(){if(status==null)return;boolean active=checking||Scanner.running();if(overview!=null)overview.setText(active?"正在检查作业":Store.prefs(this).getLong("last",0)>0?Store.tasks(this).length()+" 项待交作业":"记住每一份作业");String s=active?"正在检查，请稍候…":Store.prefs(this).getString("status","登录后可读取自己的待交作业。");long last=Store.prefs(this).getLong("last",0);if(last>0)s+="\n上次成功："+format(last);long next=Store.prefs(this).getLong("next",0);if(Store.prefs(this).getBoolean("enabled",false)&&next>0)s+="\n下次计划："+format(next)+" 后";if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)s+="\n通知尚未允许，请在应用设置中开启";status.setText(s);if(checkButton!=null){checkButton.setEnabled(!active);checkButton.setText(active?"正在检查…":Store.prefs(this).getLong("last",0)==0?"登录雨课堂":"检查最新作业");}if(checkProgress!=null)checkProgress.setVisibility(active?View.VISIBLE:View.GONE);}
  String format(long n){return new SimpleDateFormat("MM-dd HH:mm",Locale.CHINA).format(new Date(n));}
@@ -77,7 +104,7 @@ public class MainActivity extends Activity {
  void scan(){
   if(loggingOut)return;
   if(checking||Scanner.running()){Toast.makeText(this,"正在检查，请稍候",0).show();return;}
-  checking=true;renderStatus();renderTasks();scanner=new Scanner(this,new Scanner.Listener(){public void progress(String s){if(status!=null)status.setText(s);}public void done(boolean ok,String message){checking=false;scanner=null;if(!ok)Store.status(MainActivity.this,"检查失败："+message);renderStatus();if(list!=null)renderTasks();Toast.makeText(MainActivity.this,message,1).show();}},false);scanner.start();
+  checking=true;renderStatus();renderTasks();scanner=new Scanner(this,new Scanner.Listener(){public void progress(String s){if(status!=null)status.setText(s);}public void done(boolean ok,String message){checking=false;scanner=null;if(!ok)Store.status(MainActivity.this,"检查失败："+message);renderStatus();renderSkippedCourses();if(list!=null)renderTasks();Toast.makeText(MainActivity.this,message,1).show();}},false);scanner.start();
  }
  void openLogin(String url){
   if(loggingOut)return;
@@ -118,6 +145,7 @@ public class MainActivity extends Activity {
   if(loggingOut)return;loggingOut=true;AccountProfile.clear(this);loginGeneration++;confirmingLogin=false;getSystemService(android.app.job.JobScheduler.class).cancel(WidgetCheckJob.ID);WidgetCheckJob.clear(this);Scanner.cancelAll();scanner=null;checking=false;
   if(login!=null){WebView old=login;login=null;old.stopLoading();if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);old.destroy();}
   Store.prefs(this).edit().putBoolean("enabled",false).remove("tasks").remove("last").remove("next").remove("course_names").remove(HomeworkDisplay.KEY).remove("profileNickname").putString("status","已退出账号，请重新登录").commit();
+  CourseFilter.clear(this);
   synchronized(ClassWatch.class){Store.schedule(this);RainWidget.updateAll(this);getSystemService(android.app.job.JobScheduler.class).cancel(ClassWatch.JOB);android.content.SharedPreferences.Editor clean=Store.prefs(this).edit().remove("openClasses").remove("classWatchLast").remove("classWatchError");for(String key:Store.prefs(this).getAll().keySet())if(key.startsWith("seenLesson_"))clean.remove(key);clean.apply();getSystemService(NotificationManager.class).cancelAll();}
   LinearLayout waiting=new LinearLayout(this);waiting.setOrientation(1);waiting.setGravity(Gravity.CENTER);waiting.setPadding(dp(24),dp(48),dp(24),dp(24));waiting.addView(new ProgressBar(this));waiting.addView(text("正在退出账号…",18,ink));setContentView(waiting);
   WebStorage.getInstance().deleteAllData();WebView cleaner=new WebView(this);cleaner.clearCache(true);cleaner.clearHistory();cleaner.clearFormData();cleaner.destroy();WebViewDatabase.getInstance(this).clearHttpAuthUsernamePassword();
@@ -125,6 +153,6 @@ public class MainActivity extends Activity {
  }
  @Override public void onBackPressed(){if(loggingOut)return;if(login!=null)closeLogin(false);else super.onBackPressed();}
  @Override protected void onPause(){Scanner.STATE_LISTENERS.remove(scanListener);AppUpdates.listeners.remove(updateListener);watchHandler.removeCallbacks(watchTick);watchHandler.removeCallbacks(deadlineTick);super.onPause();}
- @Override protected void onResume(){super.onResume();Scanner.STATE_LISTENERS.add(scanListener);AppUpdates.listeners.add(updateListener);AppUpdates.maybeCheck(this);renderUpdateBanner();if(examsTab&&examList!=null)renderExams();watchHandler.removeCallbacks(watchTick);watchHandler.post(watchTick);watchHandler.removeCallbacks(deadlineTick);watchHandler.post(deadlineTick);if(login==null&&status!=null){renderStatus();if(list!=null)renderTasks();}}
+ @Override protected void onResume(){super.onResume();Scanner.STATE_LISTENERS.add(scanListener);AppUpdates.listeners.add(updateListener);AppUpdates.maybeCheck(this);renderUpdateBanner();if(examsTab&&examList!=null)renderExams();watchHandler.removeCallbacks(watchTick);watchHandler.post(watchTick);watchHandler.removeCallbacks(deadlineTick);watchHandler.post(deadlineTick);if(login==null&&status!=null){renderStatus();renderSkippedCourses();if(list!=null)renderTasks();}}
  @Override protected void onDestroy(){watchHandler.removeCallbacks(watchTick);watchHandler.removeCallbacks(deadlineTick);deadlineLabels.clear();loginGeneration++;if(scanner!=null)scanner.cancel();if(login!=null){login.destroy();login=null;}super.onDestroy();}
 }

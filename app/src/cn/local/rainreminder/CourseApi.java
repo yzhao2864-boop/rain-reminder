@@ -24,13 +24,19 @@ final class CourseApi {
    if(response.optInt("errcode",-1)!=0)throw new IOException("课程接口未授权或已变化，请重新登录");
    JSONArray raw=response.getJSONObject("data").getJSONArray("list"),out=new JSONArray();
    for(int k=0;k<raw.length();k++){
-    JSONObject r=raw.getJSONObject(k),course=r.getJSONObject("course");String id=r.getString("classroom_id"),university=course.getString("university_id");
+    JSONObject r=raw.optJSONObject(k);if(r==null)continue;
+    JSONObject course=r.optJSONObject("course");if(course==null)continue;
+    String id=r.optString("classroom_id","").trim(),university=course.optString("university_id","").trim(),name=course.optString("name","").trim();
     // Changjiang's observed web route uses platform_id=3. course.platform may be null.
     String platform="3";
-    if(!id.matches("[0-9]+")||!university.matches("[0-9]+"))throw new IOException("课程标识格式发生变化");
+    if(!id.matches("[0-9]+")||!university.matches("[0-9]+")||name.isEmpty())continue;
     String url="https://changjiang.yuketang.cn/v2/web/studentLog/"+id+"?university_id="+university+"&platform_id="+platform+"&classroom_id="+id+"&tab=unfinished";
-    JSONObject result=new JSONObject();result.put("title",course.getString("name"));result.put("url",url);out.put(result);
+    JSONObject result=new JSONObject();result.put("id",id);result.put("title",name);result.put("url",url);
+    String classroom=r.optString("name","").trim();if(!classroom.isEmpty()&&!classroom.equals(name))result.put("classroom",classroom);
+    JSONObject teacher=r.optJSONObject("teacher");if(teacher!=null){String teacherName=teacher.optString("name","").trim();if(!teacherName.isEmpty())result.put("teacher",teacherName);}
+    out.put(result);
    }
+   if(raw.length()>0&&out.length()==0)throw new IOException("课程标识格式发生变化");
    if(out.length()==0)throw new IOException("未找到学生课程，请确认登录了正确账号");
    return out;
  }

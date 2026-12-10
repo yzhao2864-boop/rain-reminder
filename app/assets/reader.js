@@ -55,6 +55,10 @@
         var selected=nav&&(nav.getAttribute('aria-selected')==='true'||/(?:--active|\bis-active\b)/.test(nav.className||''));
         if(!selected){unfinished.click();return JSON.stringify({wait:true,reason:'switching_unfinished'});}
       }
+      if(!unfinished && !/正在加载|加载中/.test(text)){
+        if(location.pathname==='/v2/web/index'||location.pathname==='/v2/web/index/') return JSON.stringify({wait:true,reason:'redirected_home'});
+        if(/课程不存在|班级不存在|无权访问|暂无访问权限|您不是该班级成员|已退课|该课程已删除|页面不存在/.test(text)) return JSON.stringify({courseError:'课程不存在或无访问权限'});
+      }
       return JSON.stringify({wait:true,reason:unfinished?'unfinished_loading':'unfinished_missing'});
     }
     text=scopes.map(function(s){return s.innerText;}).join('\n');
