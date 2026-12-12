@@ -73,7 +73,7 @@ return o;
 }
 
 static JSONArray homework(Context c,long now,ZoneId zone)throws Exception{
-JSONArray out=new JSONArray(),tasks=Deadlines.sorted(Store.tasks(c));
+JSONArray out=new JSONArray(),tasks=HomeworkDisplay.active(c);
 for(int n=0;n<tasks.length();n++){
 JSONObject t=tasks.optJSONObject(n);if(t==null)continue;JSONObject o=new JSONObject();
 o.put("course",t.optString("course"));o.put("title",t.optString("title"));o.put("detail",t.optString("detail"));

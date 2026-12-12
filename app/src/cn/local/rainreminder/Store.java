@@ -34,13 +34,14 @@ final class Store {
  }
  static void save(Context c,JSONArray tasks,boolean background,String status){
   tasks=Deadlines.sorted(tasks);
-  String message=(status==null||status.isEmpty())?("检查成功 · "+tasks.length()+" 项待核对作业/考试"):status;
+  JSONArray active=HomeworkDisplay.filterDeleted(c,tasks);
+  String message=(status==null||status.isEmpty())?("检查成功 · "+active.length()+" 项待核对作业/考试"):status;
   prefs(c).edit().putString("tasks",tasks.toString()).putLong("last",System.currentTimeMillis()).putString("status",message).commit();
   ClassWatch.schedule(c);RainWidget.updateAll(c);
-  if(background&&tasks.length()>0){
+  if(background&&active.length()>0){
    StringBuilder b=new StringBuilder();
-   for(int k=0;k<Math.min(tasks.length(),6);k++){JSONObject t=tasks.optJSONObject(k); b.append(t.optString("course")).append(" · ").append(t.optString("title")).append("\n").append(t.optString("detail")).append("\n");}
-   notify(c,"今日作业清单 · "+tasks.length()+" 项",b.toString());
+   for(int k=0;k<Math.min(active.length(),6);k++){JSONObject t=active.optJSONObject(k); b.append(t.optString("course")).append(" · ").append(t.optString("title")).append("\n").append(t.optString("detail")).append("\n");}
+   notify(c,"今日作业清单 · "+active.length()+" 项",b.toString());
   }
  }
 }

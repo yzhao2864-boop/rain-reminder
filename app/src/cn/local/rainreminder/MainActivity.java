@@ -80,24 +80,40 @@ public class MainActivity extends Activity {
   }).setNeutralButton("打开课程官网查看",(d,n)->openLogin(item.optString("url",Scanner.HOME))).setNegativeButton("关闭",null).show();
  }
  void refreshOpenClasses(){ClassWatch.schedule(this);if(watching||!ClassWatch.enabled(this)||loggingOut)return;watching=true;new Thread(()->{try{ClassWatch.check(this);}catch(Exception error){Store.prefs(this).edit().putString("classWatchError","开课检查失败，请检查登录和网络").apply();}runOnUiThread(()->{watching=false;if(!isDestroyed()&&login==null)renderOpenClasses();});},"foreground-class-watch").start();}
- void renderStatus(){if(status==null)return;boolean active=checking||Scanner.running();if(overview!=null)overview.setText(active?"正在检查作业":Store.prefs(this).getLong("last",0)>0?Store.tasks(this).length()+" 项待交作业":"记住每一份作业");String s=active?"正在检查，请稍候…":Store.prefs(this).getString("status","登录后可读取自己的待交作业。");long last=Store.prefs(this).getLong("last",0);if(last>0)s+="\n上次成功："+format(last);long next=Store.prefs(this).getLong("next",0);if(Store.prefs(this).getBoolean("enabled",false)&&next>0)s+="\n下次计划："+format(next)+" 后";if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)s+="\n通知尚未允许，请在应用设置中开启";status.setText(s);if(checkButton!=null){checkButton.setEnabled(!active);checkButton.setText(active?"正在检查…":Store.prefs(this).getLong("last",0)==0?"登录雨课堂":"检查最新作业");}if(checkProgress!=null)checkProgress.setVisibility(active?View.VISIBLE:View.GONE);}
+ void renderStatus(){if(status==null)return;boolean active=checking||Scanner.running();if(overview!=null)overview.setText(active?"正在检查作业":Store.prefs(this).getLong("last",0)>0?HomeworkDisplay.activeCount(this)+" 项待交作业":"记住每一份作业");String s=active?"正在检查，请稍候…":Store.prefs(this).getString("status","登录后可读取自己的待交作业。");long last=Store.prefs(this).getLong("last",0);if(last>0)s+="\n上次成功："+format(last);long next=Store.prefs(this).getLong("next",0);if(Store.prefs(this).getBoolean("enabled",false)&&next>0)s+="\n下次计划："+format(next)+" 后";if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)s+="\n通知尚未允许，请在应用设置中开启";status.setText(s);if(checkButton!=null){checkButton.setEnabled(!active);checkButton.setText(active?"正在检查…":Store.prefs(this).getLong("last",0)==0?"登录雨课堂":"检查最新作业");}if(checkProgress!=null)checkProgress.setVisibility(active?View.VISIBLE:View.GONE);}
  String format(long n){return new SimpleDateFormat("MM-dd HH:mm",Locale.CHINA).format(new Date(n));}
  void renderTasks(){
   if(list==null)return;boolean active=checking||Scanner.running();deadlineLabels.clear();list.removeAllViews();JSONArray tasks=HomeworkDisplay.visible(this),dimmed=HomeworkDisplay.dimmed(this);
   if(tasksHeading!=null)tasksHeading.setText("待交作业"+(tasks.length()>0?" · "+tasks.length():""));
-  if(tasks.length()==0){LinearLayout empty=Ui.card(this,list);empty.setGravity(Gravity.CENTER);empty.setPadding(dp(18),dp(24),dp(18),dp(24));empty.addView(text(active?"正在获取最新作业":dimmed.length()>0?"当前作业均已淡化":Store.prefs(this).getLong("last",0)>0?"暂无待交作业":"登录后查看作业",17,ink));empty.addView(Ui.hint(this,active?"检查完成后会显示结果，请稍候。":dimmed.length()>0?"在下方查看或恢复，提交状态未改变。":Store.prefs(this).getLong("last",0)>0?"以最近一次成功检查为准":"登录自己的雨课堂账号即可检查。"));}
+  if(tasks.length()==0){int deleted=HomeworkDisplay.deletedCount(this);boolean hasSaved=Store.prefs(this).getLong("last",0)>0;LinearLayout empty=Ui.card(this,list);empty.setGravity(Gravity.CENTER);empty.setPadding(dp(18),dp(24),dp(18),dp(24));empty.addView(text(active?"正在获取最新作业":dimmed.length()>0?"当前作业均已淡化":hasSaved?"暂无待交作业":"登录后查看作业",17,ink));empty.addView(Ui.hint(this,active?"检查完成后会显示结果，请稍候。":dimmed.length()>0?"在下方查看或恢复，提交状态未改变。":(hasSaved&&deleted>0)?"已删除 "+deleted+" 项不需要写的作业，可在「设置 → 已删除作业」恢复。":hasSaved?"以最近一次成功检查为准":"登录自己的雨课堂账号即可检查。"));}
   if(active)list.addView(Ui.hint(this,"正在更新，下面保留上次成功检查的结果。"));
   for(int n=0;n<tasks.length();n++)taskCard(tasks.optJSONObject(n),false);
   if(dimmed.length()>0){TextView section=text("已淡化 · "+dimmed.length(),16,muted);section.setPadding(0,dp(24),0,dp(3));list.addView(section);list.addView(Ui.hint(this,"不显示在小组件中，点开作业可恢复。"));for(int n=0;n<dimmed.length();n++)taskCard(dimmed.optJSONObject(n),true);}
  }
  void taskCard(JSONObject task,boolean dimmed){
   if(task==null)return;LinearLayout card=Ui.card(this,list);if(dimmed)card.setBackground(Ui.bg(this,0xFFF0F1F3));
-  if(!task.optString("course").isEmpty())card.addView(text(task.optString("course"),11,muted));TextView title=text(task.optString("title"),17,dimmed?muted:ink);title.setTypeface(Ui.strong(this));card.addView(title);TextView deadlineView=text(Deadlines.label(task),12,dimmed?muted:green);card.addView(deadlineView);deadlineLabels.put(deadlineView,task);
-  if(dimmed)card.addView(text("已淡化 · 点击可恢复",11,muted));card.setFocusable(true);card.setContentDescription(task.optString("title")+"，"+Deadlines.label(task)+(dimmed?"，已淡化，点击可恢复":"，点击查看详情，长按可淡化"));
+  LinearLayout head=Ui.pair(this,card);head.setGravity(Gravity.CENTER_VERTICAL);
+  TextView courseView=text(task.optString("course"),11,muted);head.addView(courseView,new LinearLayout.LayoutParams(0,-2,1));
+  Button remove=Ui.link(this,head,"删除",()->confirmDeleteTask(task));
+  remove.setTextSize(12);remove.setTextColor(muted);remove.setMinHeight(dp(32));remove.setPadding(dp(8),0,dp(4),0);
+  remove.setLayoutParams(new LinearLayout.LayoutParams(-2,dp(32)));
+  remove.setContentDescription("删除作业 "+task.optString("title"));
+  TextView title=text(task.optString("title"),17,dimmed?muted:ink);title.setTypeface(Ui.strong(this));card.addView(title);TextView deadlineView=text(Deadlines.label(task),12,dimmed?muted:green);card.addView(deadlineView);deadlineLabels.put(deadlineView,task);
+  if(dimmed)card.addView(text("已淡化 · 点击可恢复",11,muted));card.setFocusable(true);card.setContentDescription(task.optString("title")+"，"+Deadlines.label(task)+(dimmed?"，已淡化，点击可恢复":"，点击查看详情，长按可淡化或删除"));
   card.setOnClickListener(v->{dialogTask=task;taskDialog=new AlertDialog.Builder(this).setTitle(task.optString("title")).setMessage(Deadlines.label(task)+"\n\n"+task.optString("detail"))
    .setPositiveButton(Deadlines.due(task)==Long.MAX_VALUE?"核对截止时间":"打开官网",(d,n)->openLogin(task.optString("url",Scanner.HOME)))
    .setNeutralButton(dimmed?"恢复正常显示":"淡化并从组件隐藏",(d,n)->changeTaskDisplay(task,!dimmed)).setNegativeButton("关闭",null).show();taskDialog.setOnDismissListener(d->{taskDialog=null;dialogTask=null;});});
-  card.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle(task.optString("title")).setItems(new String[]{dimmed?"恢复正常显示":"移到底部并从小组件隐藏"},(d,n)->changeTaskDisplay(task,!dimmed)).setNegativeButton("取消",null).show();return true;});
+  card.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle(task.optString("title")).setItems(new String[]{dimmed?"恢复正常显示":"移到底部并从小组件隐藏","删除作业（不再显示）"},(d,n)->{if(n==0)changeTaskDisplay(task,!dimmed);else confirmDeleteTask(task);}).setNegativeButton("取消",null).show();return true;});
+ }
+ void confirmDeleteTask(final JSONObject task){
+  if(task==null)return;
+  new AlertDialog.Builder(this).setTitle("删除这项作业？")
+   .setMessage("「"+task.optString("title")+"」\n仅在本应用内移除，后续检查与提醒也不再显示，不影响雨课堂官网。\n如需恢复，可在「设置 → 已删除作业」找回。")
+   .setPositiveButton("删除",(d,n)->{
+    HomeworkDisplay.delete(this,task);
+    Ui.keepScroll(this,()->{renderStatus();renderTasks();});
+    Toast.makeText(this,"已删除，后续检查不再显示",Toast.LENGTH_SHORT).show();
+   }).setNegativeButton("取消",null).show();
  }
  void changeTaskDisplay(JSONObject task,boolean hidden){HomeworkDisplay.set(this,task,hidden);Ui.keepScroll(this,this::renderTasks);Toast.makeText(this,hidden?"已放到底部，小组件不再显示":"已恢复正常显示",Toast.LENGTH_SHORT).show();}
  void permission(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},33);}
@@ -146,6 +162,7 @@ public class MainActivity extends Activity {
   if(login!=null){WebView old=login;login=null;old.stopLoading();if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);old.destroy();}
   Store.prefs(this).edit().putBoolean("enabled",false).remove("tasks").remove("last").remove("next").remove("course_names").remove(HomeworkDisplay.KEY).remove("profileNickname").putString("status","已退出账号，请重新登录").commit();
   CourseFilter.clear(this);
+  HomeworkDisplay.clear(this);
   synchronized(ClassWatch.class){Store.schedule(this);RainWidget.updateAll(this);getSystemService(android.app.job.JobScheduler.class).cancel(ClassWatch.JOB);android.content.SharedPreferences.Editor clean=Store.prefs(this).edit().remove("openClasses").remove("classWatchLast").remove("classWatchError");for(String key:Store.prefs(this).getAll().keySet())if(key.startsWith("seenLesson_"))clean.remove(key);clean.apply();getSystemService(NotificationManager.class).cancelAll();}
   LinearLayout waiting=new LinearLayout(this);waiting.setOrientation(1);waiting.setGravity(Gravity.CENTER);waiting.setPadding(dp(24),dp(48),dp(24),dp(24));waiting.addView(new ProgressBar(this));waiting.addView(text("正在退出账号…",18,ink));setContentView(waiting);
   WebStorage.getInstance().deleteAllData();WebView cleaner=new WebView(this);cleaner.clearCache(true);cleaner.clearHistory();cleaner.clearFormData();cleaner.destroy();WebViewDatabase.getInstance(this).clearHttpAuthUsernamePassword();

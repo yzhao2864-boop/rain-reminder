@@ -113,7 +113,8 @@ final class Scanner {
     if(!k.isEmpty()&&skippedKeys.contains(k))tasks.put(old);
    }
   }
-  StringBuilder status=new StringBuilder("检查完成 · ").append(tasks.length()).append(" 项待核对作业/考试");
+  int activeCount=HomeworkDisplay.filterDeleted(context,tasks).length();
+  StringBuilder status=new StringBuilder("检查完成 · ").append(activeCount).append(" 项待核对作业/考试");
   if(skipped.length()>0)status.append("（跳过 ").append(skipped.length()).append(" 门异常课）");
   if(ignoredCount>0)status.append("（已忽略 ").append(ignoredCount).append(" 门）");
   String done;
