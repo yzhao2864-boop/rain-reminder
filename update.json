@@ -2,6 +2,18 @@
   "schema": 1,
   "releases": [
     {
+      "tag_name": "v0.9.41",
+      "body": "新增作业删除功能：作业卡片右上角新增「删除」按钮（长按菜单也支持），可移除不需要写的作业；删除后不再显示在首页、小组件和每日提醒中，后续检查也不会重新出现。\n误删可在「我的 → 提醒与检查设置 → 已删除作业」随时恢复。支持从 0.9.39 / 0.9.40 直接应用内覆盖更新，保留本机数据。",
+      "assets": [
+        {
+          "name": "RainReminder-0.9.41-test.apk",
+          "browser_download_url": "https://github.com/yzhao2864-boop/rain-reminder/releases/download/v0.9.41/RainReminder-0.9.41-test.apk",
+          "size": 21507388,
+          "digest": "sha256:0b768451652f18f0a589cdf859c0789dd51c22f0102d523981f75eb8afff0bef"
+        }
+      ]
+    },
+    {
       "tag_name": "v0.9.40",
       "body": "修复跨年无年份截止日期（如 12 月查看次年 1 月作业）被误判为已截止的问题，跨年截止日期显示完整年份；优化作业排序，未截止作业始终优先显示在已截止作业之前。\n支持从 0.9.39 直接应用内覆盖更新，保留本机数据。",
       "assets": [
